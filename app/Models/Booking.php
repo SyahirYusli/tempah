@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\HasUuid;
+use Carbon\CarbonImmutable;
+use Database\Factories\BookingFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * @property int $id
+ * @property string $uuid
+ * @property int $tenant_id
+ * @property int $facility_id
+ * @property int $user_id
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable $ends_at
+ * @property string $purpose
+ * @property int $attendees
+ * @property string $status
+ * @property int|null $approved_by
+ * @property-read Facility $facility
+ * @property-read User $user
+ * @property-read User|null $approver
+ */
+class Booking extends Model
+{
+    /** @use HasFactory<BookingFactory> */
+    use HasFactory, HasUuid;
+
+    public const ACTIVE = ['pending', 'approved'];
+
+    protected $fillable = [
+        'tenant_id', 'facility_id', 'user_id', 'starts_at', 'ends_at',
+        'purpose', 'attendees', 'status', 'approved_by',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Tenant, $this> */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    /** @return BelongsTo<Facility, $this> */
+    public function facility(): BelongsTo
+    {
+        return $this->belongsTo(Facility::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    /**
+     * @param  Builder<Booking>  $query
+     * @return Builder<Booking>
+     */
+    public function scopeActive(Builder $query): Builder
+    {
+        return $query->whereIn('status', self::ACTIVE);
+    }
+
+    /**
+     * @param  Builder<Booking>  $query
+     * @return Builder<Booking>
+     */
+    public function scopeOverlapping(Builder $query, int $facilityId, string $startsAt, string $endsAt): Builder
+    {
+        return $query->where('facility_id', $facilityId)
+            ->whereIn('status', self::ACTIVE)
+            ->where('starts_at', '<', $endsAt)
+            ->where('ends_at', '>', $startsAt);
+    }
+
+    public function isActive(): bool
+    {
+        return in_array($this->status, self::ACTIVE, true);
+    }
+}

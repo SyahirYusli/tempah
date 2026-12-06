@@ -1,0 +1,115 @@
+# Tempah local services. Ports are overridable from .env if the defaults clash
+# with something already running on your machine (e.g. FORWARD_DB_PORT=55432).
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tempah-app
+    # Restarts until `composer install` has populated vendor/ on a fresh clone.
+    restart: unless-stopped
+    # PHP's built-in server, the same thing `artisan serve` runs. Swap for
+    # `php artisan octane:start --server=frankenphp --host=0.0.0.0 --port=8000` to run under Octane.
+    command: php -S 0.0.0.0:8000 -t public vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+    ports:
+      - "${APP_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4
+      DB_HOST: postgres
+      DB_PORT: 5432
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CALENDAR_URL: http://calendar:8089
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/up"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # The campus calendar the app keeps in sync. A local stand-in that answers slowly, like the real one.
+  calendar:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tempah-app
+    restart: unless-stopped
+    command: php -S 0.0.0.0:8089 docker/calendar/server.php
+    ports:
+      - "${FORWARD_CALENDAR_PORT:-8089}:8089"
+    volumes:
+      - .:/app
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4
+      CALENDAR_LATENCY_MS: 2500
+    healthcheck:
+      disable: true
+
+  postgres:
+    image: postgres:16
+    ports:
+      - "${FORWARD_DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-tempah}
+      POSTGRES_USER: ${DB_USERNAME:-tempah}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-secret}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      # Creates tempah_test on first boot (only runs on an empty volume).
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7
+    ports:
+      - "${FORWARD_REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Day 3 onward. Uncomment when the course gets there.
+  # reverb:
+  #   image: tempah-app
+  #   command: php artisan reverb:start --host=0.0.0.0 --port=8080
+  #   ports:
+  #     - "8080:8080"
+  #   volumes:
+  #     - .:/app
+  #   environment:
+  #     DB_HOST: postgres
+  #     REDIS_HOST: redis
+  # horizon:
+  #   image: tempah-app
+  #   command: php artisan horizon
+  #   volumes:
+  #     - .:/app
+  #   environment:
+  #     DB_HOST: postgres
+  #     REDIS_HOST: redis
+  #     CALENDAR_URL: http://calendar:8089
+
+  # Optional. No lab depends on it.
+  # Uncomment, then set MAIL_MAILER=smtp, MAIL_HOST=mailpit, MAIL_PORT=1025.
+  # mailpit:
+  #   image: axllent/mailpit
+  #   ports:
+  #     - "${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+  #     - "${FORWARD_MAILPIT_PORT:-1025}:1025"
+
+volumes:
+  postgres-data:
+  redis-data:

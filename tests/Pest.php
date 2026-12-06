@@ -1,0 +1,187 @@
+<?php
+
+use App\Models\Building;
+use App\Models\Facility;
+use App\Models\Tenant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Mailable;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Tests\Support\RecordingBroadcaster;
+use Tests\TestCase;
+
+pest()->extend(TestCase::class)->in('Feature', 'Issues');
+pest()->use(RefreshDatabase::class)->in('Feature');
+
+/*
+|--------------------------------------------------------------------------
+| Helpers shared by the suite
+|--------------------------------------------------------------------------
+*/
+
+/**
+ * A faculty with one building, a room (08:00–18:00, 40 seats), a hall (08:00–22:00) and three users.
+ *
+ * @return object{tenant: Tenant, building: Building, room: Facility, hall: Facility, admin: User, staff: User, student: User}
+ */
+function faculty(string $name = 'Faculty of Computing'): object
+{
+    $tenant = Tenant::factory()->create(['name' => $name]);
+    $building = Building::factory()->create(['tenant_id' => $tenant->id]);
+
+    return (object) [
+        'tenant' => $tenant,
+        'building' => $building,
+        'room' => Facility::factory()->create(['building_id' => $building->id]),
+        'hall' => Facility::factory()->hall()->create(['building_id' => $building->id]),
+        'admin' => User::factory()->admin()->create(['tenant_id' => $tenant->id]),
+        'staff' => User::factory()->create(['tenant_id' => $tenant->id]),
+        'student' => User::factory()->student()->create(['tenant_id' => $tenant->id]),
+    ];
+}
+
+/**
+ * The form/API payload for booking a facility.
+ *
+ * @return array<string, mixed>
+ */
+function bookingPayload(Facility $facility, string $startsAt = '2026-03-10 10:00', string $endsAt = '2026-03-10 11:00', array $overrides = []): array
+{
+    return array_merge([
+        'facility' => $facility->uuid,
+        'starts_at' => $startsAt,
+        'ends_at' => $endsAt,
+        'purpose' => 'Tutorial',
+        'attendees' => 10,
+    ], $overrides);
+}
+
+/**
+ * The campus calendar answers every request with "created".
+ */
+function fakeCalendar(): void
+{
+    Http::fake(['*/events' => Http::response(['id' => 'cal-1'], 201)]);
+}
+
+/**
+ * Every mail addressed to $email, sent or queued.
+ *
+ * @return Collection<int, Mailable>
+ */
+function mailTo(string $email): Collection
+{
+    $matches = fn (Mailable $mail) => $mail->hasTo($email);
+
+    return Mail::sent($matches)->merge(Mail::queued($matches))->values();
+}
+
+/**
+ * Broadcasts recorded on a channel, e.g. "private-tenant.<uuid>".
+ *
+ * @return Collection<int, array{channels: array<int, string>, event: string, payload: array<string, mixed>}>
+ */
+function broadcastsOn(string $channel): Collection
+{
+    return collect(RecordingBroadcaster::$broadcasts)
+        ->filter(fn (array $broadcast) => in_array($channel, $broadcast['channels'], true))
+        ->values();
+}
+
+/**
+ * The body of a response, streamed or not.
+ */
+function body(TestResponse $response): string
+{
+    return $response->baseResponse instanceof StreamedResponse
+        ? $response->streamedContent()
+        : (string) $response->getContent();
+}
+
+/**
+ * Runs each task in its own process at the same time and returns what each returned.
+ *
+ * The processes are lined up so their first booking insert happens together. Data the tasks
+ * read must be committed, so tests using this need DatabaseTruncation, not RefreshDatabase.
+ *
+ * @return array<int, mixed>
+ */
+function concurrently(Closure ...$tasks): array
+{
+    $dir = sys_get_temp_dir().'/tempah-'.getmypid().'-'.bin2hex(random_bytes(4));
+    mkdir($dir);
+    $count = count($tasks);
+
+    // Locks and counters have to be visible to every process.
+    config(['cache.default' => 'database']);
+    DB::disconnect();
+
+    $pids = [];
+    foreach (array_values($tasks) as $i => $task) {
+        $pid = pcntl_fork();
+
+        if ($pid === -1) {
+            throw new RuntimeException('Could not fork.');
+        }
+
+        if ($pid === 0) {
+            $waited = false;
+            DB::connection()->beforeExecuting(function (string $sql) use (&$waited, $dir, $i, $count): void {
+                if ($waited || ! preg_match('/^insert into "bookings"/i', $sql)) {
+                    return;
+                }
+                $waited = true;
+                touch("{$dir}/ready-{$i}");
+                $deadline = microtime(true) + 2;
+                while (count(glob("{$dir}/ready-*")) < $count && microtime(true) < $deadline) {
+                    usleep(5_000);
+                }
+            });
+
+            try {
+                $result = $task();
+            } catch (Throwable $e) {
+                $result = $e::class.': '.$e->getMessage();
+            }
+
+            file_put_contents("{$dir}/result-{$i}", serialize($result));
+            posix_kill(getmypid(), SIGKILL);
+        }
+
+        $pids[] = $pid;
+    }
+
+    foreach ($pids as $pid) {
+        pcntl_waitpid($pid, $status);
+    }
+
+    $results = [];
+    foreach (array_keys($pids) as $i) {
+        $file = "{$dir}/result-{$i}";
+        $results[$i] = is_file($file) ? unserialize(file_get_contents($file)) : 'no result';
+    }
+
+    array_map('unlink', glob("{$dir}/*"));
+    rmdir($dir);
+
+    return $results;
+}
+
+/**
+ * Empties every table. For tests that commit data (DatabaseTruncation), so later tests start clean.
+ */
+function emptyTables(): void
+{
+    $tables = collect(Schema::getTableListing(schemaQualified: false))
+        ->reject(fn (string $table) => $table === 'migrations')
+        ->map(fn (string $table) => '"'.$table.'"')
+        ->implode(', ');
+
+    DB::statement("TRUNCATE {$tables} RESTART IDENTITY CASCADE");
+}
