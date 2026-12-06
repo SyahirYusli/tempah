@@ -118,7 +118,7 @@ function concurrently(Closure ...$tasks): array
     mkdir($dir);
     $count = count($tasks);
 
-    // Locks and counters have to be visible to every process.
+    // The array cache lives in one process; every child must see the same cache.
     config(['cache.default' => 'database']);
     DB::disconnect();
 
