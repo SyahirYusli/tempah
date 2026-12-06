@@ -1,58 +1,118 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Tempah
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Facility booking for a university: faculties, buildings, rooms, labs, halls and courts. Staff and students
+book a slot, faculty admins approve it. There is a web app and an API for the mobile app.
 
-## About Laravel
+This is the lab app for **Web Application Development with Laravel: Advanced Level** (Universiti Malaya).
+Users have reported ten problems with it. Each one has a GitHub issue, a lab page and a set of failing tests.
+Your job during the week is to fix them.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> The repository contains the problems only. There are no solutions in it, on any branch.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Setup
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+You need Docker, PHP 8.5 (with `pdo_pgsql`, `redis`, `pcntl`), Composer 2 and Git.
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+git clone https://github.com/devhub-academy/client-um-2026-laravel-advanced.git tempah && cd tempah
+cp .env.example .env
+docker compose up -d
+composer install
+php artisan key:generate
+php artisan migrate --seed
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+`docker compose up -d` starts Postgres 16, Redis 7, the app on <http://localhost:8000> and the campus calendar
+service on port 8089. If a port is taken on your machine, change `APP_PORT`, `FORWARD_DB_PORT`,
+`FORWARD_REDIS_PORT` or `FORWARD_CALENDAR_PORT` in `.env` and point `DB_PORT`, `REDIS_PORT` or
+`CALENDAR_URL` at the same value.
 
-## Contributing
+Prefer running PHP on your machine? `php artisan serve` works too, with the Docker services still up.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+The seed creates two faculties, three buildings each, 20 facilities per building, 30 people per faculty and
+2,000 bookings per faculty over eight weeks (four behind, four ahead). It takes a few seconds.
 
-## Code of Conduct
+Mail is never sent: it is written to `storage/logs/laravel.log`. Nothing in the course needs a paid service
+or an account anywhere.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Sign in
 
-## Security Vulnerabilities
+Every seeded account uses the password `password`.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+| Email | Role | Faculty |
+|---|---|---|
+| `admin@computing.example.test` | Admin | Faculty of Computing |
+| `staff@computing.example.test` | Staff | Faculty of Computing |
+| `student@computing.example.test` | Student | Faculty of Computing |
+| `admin@engineering.example.test` | Admin | Faculty of Engineering |
+| `staff@engineering.example.test` | Staff | Faculty of Engineering |
+| `student@engineering.example.test` | Student | Faculty of Engineering |
 
-## License
+All people, faculties and addresses in the seed are made up.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+For the API, get a token first:
+
+```bash
+curl -s -X POST http://localhost:8000/api/v1/tokens \
+  -H 'Accept: application/json' \
+  -d email=staff@computing.example.test -d password=password -d device_name=phone
+```
+
+## Screens
+
+| URL | What |
+|---|---|
+| `/facilities` | Week availability calendar, per building |
+| `/facilities/{uuid}` | One facility and its booking form |
+| `/bookings` | My bookings |
+| `/admin/approvals` | Bookings waiting for an admin |
+| `/admin/dashboard` | Usage this week, and the usage CSV |
+
+## Issues and their tests
+
+| # | Day | What users report |
+|---|---|---|
+| 1 | 1 AM | Bookings made from the API ignore opening hours |
+| 2 | 1 PM | The availability calendar takes ages to load |
+| 3 | 2 AM | Engineering staff can see Computing's rooms |
+| 4 | 2 PM | The mobile app API leaks data and makes duplicates |
+| 5 | 3 AM | Booking a room takes three seconds |
+| 6 | 3 PM | Two people see the same room as free |
+| 7 | 4 AM | Under Octane the header shows the wrong faculty |
+| 8 | 4 PM | Two people booked the same room at the same time |
+| 9 | 5 AM | The test suite fails on Fridays and sometimes at random |
+| 10 | 5 PM | When a booking is cancelled, the slot just sits empty |
+
+Each issue has its tests in `tests/Issues/IssueNNTest.php`. They describe what the app should do, so they are
+red until the issue is fixed. Run one issue's tests with:
+
+```bash
+php artisan test --filter=Issue03
+```
+
+| Rule | |
+|---|---|
+| Don't change the issue tests | Change the app until they pass. Any fix that makes them green is a valid fix. |
+| Keep the rest green | `php artisan test --testsuite=Feature` must stay green while you work. |
+| Issues are independent | You can work on Issue 4 without having fixed Issue 3. |
+
+At the start, `php artisan test` shows the issue tests red and everything in `tests/Feature` green.
+(Issue 9 is about that suite: on some days, or without the calendar service running, part of it goes red.)
+
+Issue 8 and 10 tests fork processes, so they need the `pcntl` extension.
+
+## Composer scripts
+
+| Script | Does |
+|---|---|
+| `composer setup` | Install, copy `.env`, generate the key, migrate and seed |
+| `composer test` | Run the whole suite |
+| `composer test:ci` | Run it in parallel, four processes |
+| `composer lint` | Check code style with Pint |
+| `composer analyse` | Static analysis with Larastan |
+
+## Stack
+
+Laravel 13, PHP 8.5, PostgreSQL 16, Redis 7, Pest 4, Blade. Installed for the week ahead:
+Sanctum, `spatie/laravel-multitenancy`, Horizon, Reverb and Octane (FrankenPHP).

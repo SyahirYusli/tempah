@@ -35,10 +35,12 @@ class UsageExportController extends Controller
             $booking->approver?->name,
         ]);
 
-        $lines = $rows->prepend([
+        $header = [
             'Reference', 'Building', 'Facility', 'Type', 'Date', 'Start', 'End', 'Hours', 'Facility bookings (all)',
             'Booked by', 'Role', 'Their bookings (all)', 'Purpose', 'Attendees', 'Status', 'Approved by',
-        ])->map(fn (array $row) => collect($row)
+        ];
+
+        $lines = collect([$header])->merge($rows)->map(fn (array $row) => collect($row)
             ->map(fn ($value) => '"'.str_replace('"', '""', (string) $value).'"')
             ->implode(','));
 
