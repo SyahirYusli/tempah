@@ -10,7 +10,9 @@ services:
     restart: unless-stopped
     # PHP's built-in server, the same thing `artisan serve` runs. Swap for
     # `php artisan octane:start --server=frankenphp --host=0.0.0.0 --port=8000` to run under Octane.
-    command: php -S 0.0.0.0:8000 -t public vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
+    # The router expects to run from public/.
+    working_dir: /app/public
+    command: php -S 0.0.0.0:8000 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php
     ports:
       - "${APP_PORT:-8000}:8000"
     volumes:
