@@ -12,7 +12,7 @@ class UsageExportController extends Controller
     public function __invoke(Request $request): Response
     {
         $bookings = Booking::where('tenant_id', $request->user()->tenant_id)
-            ->with(['facility.building', 'user', 'approver'])
+            ->with(['facility.building', 'facility.bookings', 'user.bookings', 'approver'])
             ->orderBy('starts_at')
             ->get();
 
@@ -25,8 +25,10 @@ class UsageExportController extends Controller
             $booking->starts_at->format('H:i'),
             $booking->ends_at->format('H:i'),
             round($booking->starts_at->diffInMinutes($booking->ends_at) / 60, 2),
+            $booking->facility->bookings->count(),
             $booking->user->name,
             $booking->user->role,
+            $booking->user->bookings->count(),
             $booking->purpose,
             $booking->attendees,
             $booking->status,
@@ -34,8 +36,8 @@ class UsageExportController extends Controller
         ]);
 
         $lines = $rows->prepend([
-            'Reference', 'Building', 'Facility', 'Type', 'Date', 'Start', 'End', 'Hours',
-            'Booked by', 'Role', 'Purpose', 'Attendees', 'Status', 'Approved by',
+            'Reference', 'Building', 'Facility', 'Type', 'Date', 'Start', 'End', 'Hours', 'Facility bookings (all)',
+            'Booked by', 'Role', 'Their bookings (all)', 'Purpose', 'Attendees', 'Status', 'Approved by',
         ])->map(fn (array $row) => collect($row)
             ->map(fn ($value) => '"'.str_replace('"', '""', (string) $value).'"')
             ->implode(','));

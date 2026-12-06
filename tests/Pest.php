@@ -185,3 +185,29 @@ function emptyTables(): void
 
     DB::statement("TRUNCATE {$tables} RESTART IDENTITY CASCADE");
 }
+
+/**
+ * The number shown next to a dashboard label, e.g. dashboardStat($response, 'Bookings this week').
+ */
+function dashboardStat(TestResponse $response, string $label): ?int
+{
+    $text = preg_replace('/\s+/', ' ', strip_tags(body($response)));
+
+    return preg_match('/([\d,]+)%?\s*'.preg_quote($label, '/').'/', $text, $match)
+        ? (int) str_replace(',', '', $match[1])
+        : null;
+}
+
+/**
+ * How many queries touched the bookings table while $callback ran.
+ */
+function bookingQueriesDuring(Closure $callback): int
+{
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $callback();
+    $queries = collect(DB::getQueryLog())->filter(fn (array $query) => str_contains($query['query'], '"bookings"'));
+    DB::disableQueryLog();
+
+    return $queries->count();
+}

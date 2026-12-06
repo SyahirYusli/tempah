@@ -22,11 +22,9 @@ it('shows the dashboard stats', function () {
         ['starts_at' => '2026-03-10 11:00', 'ends_at' => '2026-03-10 12:00'],
     )->create(['facility_id' => $f->room->id, 'user_id' => $f->staff->id]);
 
-    $this->actingAs($f->admin)
-        ->get('/admin/dashboard')
-        ->assertOk()
-        ->assertSeeInOrder(['3', 'Bookings this week'])
-        ->assertSee($f->room->name);
+    $response = $this->actingAs($f->admin)->get('/admin/dashboard')->assertOk()->assertSee($f->room->name);
+
+    expect(dashboardStat($response, 'Bookings this week'))->toBe(3);
 });
 
 it('downloads the usage csv', function () {
