@@ -33,8 +33,8 @@ it('books a facility through the api', function () {
         ->assertCreated();
 
     $booking = Booking::sole();
-    expect($response->json('uuid'))->toBe($booking->uuid)
-        ->and($booking->user_id)->toBe($f->staff->id);
+    $response->assertJsonFragment(['uuid' => $booking->uuid]);
+    expect($booking->user_id)->toBe($f->staff->id);
 });
 
 it('lists and shows my bookings', function () {
