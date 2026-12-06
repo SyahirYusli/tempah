@@ -19,6 +19,7 @@
         "spatie/laravel-multitenancy": "^4.3"
     },
     "require-dev": {
+        "barryvdh/laravel-debugbar": "^4.4",
         "fakerphp/faker": "^1.23",
         "larastan/larastan": "^3",
         "laravel/pail": "^1.2.5",
