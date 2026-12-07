@@ -7,7 +7,8 @@ This is the lab app for **Web Application Development with Laravel: Advanced Lev
 Users have reported thirteen problems with it. Each one has a GitHub issue, a lab page and a set of failing tests.
 Your job during the week is to fix them.
 
-> The repository contains the problems only. There are no solutions in it, on any branch.
+> `main` starts with the problems only. The answer to an issue is added after it is taught, one commit per issue.
+> Answered so far: Issue 1.
 
 ## Setup
 
