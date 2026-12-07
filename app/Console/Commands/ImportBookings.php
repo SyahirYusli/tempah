@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Actions\CreateBooking;
+use App\Data\BookingData;
 use App\Models\Facility;
 use App\Models\User;
 use Illuminate\Console\Attributes\Description;
@@ -40,7 +41,7 @@ class ImportBookings extends Command
             }
 
             try {
-                $createBooking->handle($user, $facility, $data, 'approved');
+                $createBooking->handle($user, $facility, BookingData::from($data), 'approved');
             } catch (ValidationException $e) {
                 // One bad row is reported and skipped; the rest of the file still goes in.
                 $this->warn("Skipped {$data['starts_at']} at {$facility->name}: ".$e->validator->errors()->first());

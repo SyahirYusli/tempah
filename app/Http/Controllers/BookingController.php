@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CreateBooking;
+use App\Data\BookingData;
 use App\Http\Requests\StoreBookingRequest;
 use App\Models\Booking;
-use App\Services\CampusCalendar;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -22,11 +22,9 @@ class BookingController extends Controller
         return view('bookings.index', compact('bookings'));
     }
 
-    public function store(StoreBookingRequest $request, CreateBooking $createBooking, CampusCalendar $calendar): RedirectResponse
+    public function store(StoreBookingRequest $request, CreateBooking $createBooking): RedirectResponse
     {
-        $booking = $createBooking->handle($request->user(), $request->facility(), $request->validated());
-
-        $calendar->push($booking);
+        $booking = $createBooking->handle($request->user(), $request->facility(), BookingData::from($request->validated()));
 
         return redirect()->route('bookings.show', $booking)
             ->with('status', 'Booking received. An admin will confirm it shortly.');
