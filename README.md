@@ -8,7 +8,7 @@ Users have reported thirteen problems with it. Each one has a GitHub issue, a la
 Your job during the week is to fix them.
 
 > `main` starts with the problems only. The answer to an issue is added after it is taught, one commit per issue.
-> Answered so far: Issues 1, 2 and 3.
+> Answered so far: Issues 1, 2, 3 and 4.
 
 ## Setup
 
