@@ -4,7 +4,8 @@ Facility booking for a university: faculties, buildings, rooms, labs, halls and 
 book a slot, faculty admins approve it. There is a web app and an API for the mobile app.
 
 This is the lab app for **Web Application Development with Laravel: Advanced Level** (Universiti Malaya).
-Users have reported thirteen problems with it. Each one has a GitHub issue, a lab page and a set of failing tests.
+Users have reported fourteen problems with it. Each one has a GitHub issue, a lab page and a set of failing tests
+(Issue 6 is about measuring, so it has no tests).
 Your job during the week is to fix them.
 
 > `main` starts with the problems only. The answer to an issue is added after it is taught, one commit per issue.
@@ -79,16 +80,17 @@ curl -s -X POST http://localhost:8000/api/v1/tokens \
 | 3 | 2 | When the campus calendar is down, bookings are left half-made |
 | 4 | 2 | Engineering staff can see Computing's rooms |
 | 5 | 2 | Nobody knows who approved it, or why it was rejected |
-| 6 | 3 | Under Octane the header shows the wrong faculty |
-| 7 | 3 | Two people booked the same room at the same time |
-| 8 | 4 | Booking a room takes three seconds |
-| 9 | 4 | One bad address, and nobody got the report |
-| 10 | 5 | The mobile app API leaks data and makes duplicates |
-| 11 | 5 | The test suite fails on Fridays and sometimes at random |
-| 12 | Bonus | Two people see the same room as free |
-| 13 | Bonus | When a booking is cancelled, the slot just sits empty |
+| 6 | 3 | The admin dashboard feels slow, and nobody can say why |
+| 7 | 3 | Under Octane the header shows the wrong faculty |
+| 8 | 3 | Two people booked the same room at the same time |
+| 9 | 4 | Booking a room takes three seconds |
+| 10 | 4 | One bad address, and nobody got the report |
+| 11 | 5 | The mobile app API leaks data and makes duplicates |
+| 12 | 5 | The test suite fails on Fridays and sometimes at random |
+| 13 | Bonus | Two people see the same room as free |
+| 14 | Bonus | When a booking is cancelled, the slot just sits empty |
 
-Each issue has its tests in `tests/Issues/IssueNNTest.php`. They describe what the app should do, so they are
+Each issue except 6 has its tests in `tests/Issues/IssueNNTest.php`. They describe what the app should do, so they are
 red until the issue is fixed. Run one issue's tests with:
 
 ```bash
@@ -102,9 +104,9 @@ php artisan test --filter=Issue03
 | Issues are independent | You can work on Issue 5 without having fixed Issue 4. |
 
 At the start, `php artisan test` shows the issue tests red and everything in `tests/Feature` green.
-(Issue 11 is about that suite: on some days, or without the calendar service running, part of it goes red.)
+(Issue 12 is about that suite: on some days, or without the calendar service running, part of it goes red.)
 
-Issue 7 and 13 tests fork processes, so they need the `pcntl` extension.
+Issue 8 and 14 tests fork processes, so they need the `pcntl` extension.
 
 ## Load test
 
