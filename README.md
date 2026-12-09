@@ -110,14 +110,26 @@ Issue 8 and 14 tests fork processes, so they need the `pcntl` extension.
 
 ## Load test
 
-With the app running on port 8000, five people open the admin dashboard for 20 seconds:
+Ten people open the admin dashboard, again and again, for 60 seconds. Run it in this folder, with the app running.
+
+Without Octane (port 8000):
 
 ```bash
-docker run --rm -i grafana/k6 run - < tests/load/dashboard.js
+docker run --rm -i --network container:$(docker compose ps -q app) \
+  grafana/k6 run - < tests/load/dashboard.js
 ```
 
-On Linux add `--add-host=host.docker.internal:host-gateway` after `-i`. If k6 is installed:
-`k6 run -e BASE=http://localhost:8000 tests/load/dashboard.js`.
+With Octane (port 8001, 5 workers like php -S):
+
+```bash
+docker compose exec -d -w /app app php artisan octane:start --server=frankenphp --port=8001 --workers=5
+docker run --rm -i --network container:$(docker compose ps -q app) \
+  -e BASE=http://localhost:8001 grafana/k6 run - < tests/load/dashboard.js
+docker compose exec -w /app app php artisan octane:stop
+```
+
+Run each twice and keep the second: the first warms everything up. Compare the median (`med`) and `p(95)` of
+`http_req_duration`, and only when `http_req_failed` is 0%. If k6 is installed: `k6 run tests/load/dashboard.js`.
 
 ## Composer scripts
 
