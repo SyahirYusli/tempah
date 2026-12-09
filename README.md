@@ -131,6 +131,17 @@ docker compose exec -w /app app php artisan octane:stop
 Run each twice and keep the second: the first warms everything up. Compare the median (`med`) and `p(95)` of
 `http_req_duration`, and only when `http_req_failed` is 0%. If k6 is installed: `k6 run tests/load/dashboard.js`.
 
+Other scenarios in `tests/load/`, run the same way (swap the file name, add `-e BASE=http://localhost:8001` for Octane):
+
+| Script | Acts as | Passes when |
+|---|---|---|
+| `facilities.js` | A student browsing availability, then one facility | Under 1% of requests fail |
+| `api.js` | An app with a token reading facilities and bookings | Under 1% of requests fail |
+| `booking-race.js` | 50 people booking the same slot at once (`-e PEOPLE=100` for more) | Exactly one booking is made; the rest get 422 |
+| `ramp.js` | The dashboard from 0 up to `PEAK` people (default 100), then down | Watch where requests per second stop rising |
+
+`booking-race.js` adds one booking per run, on a random Monday between 2030 and 2039.
+
 ## Composer scripts
 
 | Script | Does |
