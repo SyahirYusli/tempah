@@ -35,7 +35,7 @@ Prefer running PHP on your machine? `php artisan serve` works too, with the Dock
 The seed creates two faculties, three buildings each, 20 facilities per building, 30 people per faculty and
 2,000 bookings per faculty over eight weeks (four behind, four ahead). It takes a few seconds.
 
-Mail is never sent: it is written to `storage/logs/laravel.log`. Nothing in the course needs a paid service
+Mail is never delivered: it lands in Mailpit, <http://localhost:8025>. Nothing in the course needs a paid service
 or an account anywhere.
 
 ## Sign in
