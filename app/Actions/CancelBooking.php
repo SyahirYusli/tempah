@@ -10,6 +10,10 @@ use App\Models\User;
 use App\Models\WaitlistEntry;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+
+/**
+ * Cancels a booking and gives its slot to the first person waiting, in one transaction.
+ */
 class CancelBooking
 {
     public function __construct(private ChangeBookingStatus $changeStatus) {}
